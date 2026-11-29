@@ -44,6 +44,8 @@ const Product = sequelize.define('Product', {
 }, {
   tableName: 'products',
   timestamps: true,
+  paranoid: true, // xoá mềm: destroy() chỉ ghi deletedAt, các lệnh find tự bỏ qua sản phẩm đã xoá
+
 });
 
 module.exports = Product;

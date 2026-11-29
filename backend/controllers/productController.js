@@ -1,5 +1,5 @@
 const { Op } = require("sequelize");
-const { Product, Category, OrderItem } = require("../models/index");
+const { Product, Category } = require("../models/index");
 const { sendError } = require("../utils/errors");
 // Lấy danh sách sản phẩm: phân trang, lọc theo danh mục, tìm theo tên
 const getAll = async (req, res) => {
@@ -81,15 +81,9 @@ const remove = async (req, res) => {
       return sendError(res, 404, "PRODUCT_NOT_FOUND");
     }
 
-    const soDonHang = await OrderItem.count({ where: { product_id: id } }); //nếu ai đã đặt thì không thể xóa vì xóa sẽ mất thông tin đã mua của user
-    if (soDonHang > 0) {
-      return sendError(res, 400, "PRODUCT_IN_ORDERS", {
-        message: `Không xoá được! Sản phẩm này đang nằm trong ${soDonHang} đơn hàng.`,
-        count: soDonHang,
-      });
-    }
+    
 
-    await Product.destroy({ where: { id } });
+    await Product.destroy({ where: { id } }); // xoá mềm (paranoid): chỉ ghi deletedAt, đơn hàng cũ vẫn tra được sản phẩm
     res.json({ message: "Xoá thành công!" });
   } catch (error) {
     console.error(error);

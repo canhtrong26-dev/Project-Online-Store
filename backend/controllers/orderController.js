@@ -13,7 +13,7 @@ const getAll = async (req, res) => {
     const { count, rows } = await Order.findAndCountAll({
       include: [
         { model: User, attributes: { exclude: ["password"] } }, //lấy kèm thông tin user
-        { model: OrderItem, include: [Product] }, // lấy kèm order items + product
+        { model: OrderItem, include:  [{ model: Product, paranoid: false }] }, // lấy kèm order items + product
       ],
       order: [["createdAt", "DESC"]],
       limit,
