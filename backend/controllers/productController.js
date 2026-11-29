@@ -17,7 +17,7 @@ const getAll = async (req, res) => {
     }
 
     const { count, rows } = await Product.findAndCountAll({
-      where,
+      where: where,     // where = điều kiện lọc lấy từ URL (?category_id, ?search), không có điều kiện thì lấy tất cả
       include: Category,
       order: [["updatedAt", "DESC"]],
       limit,
