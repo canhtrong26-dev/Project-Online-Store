@@ -4,6 +4,7 @@ const User = require('./User');
 const Order = require('./Order');
 const OrderItem = require('./OrderItem');
 const Session = require('./Session');
+const ProductVariant = require('./ProductVariant');
 
 //khai báo quan hệ khóa chính
 Category.hasMany(Product, { foreignKey: 'category_id' }); //1 category có nhiều product
@@ -21,5 +22,7 @@ OrderItem.belongsTo(Product, { foreignKey: 'product_id' });
 User.hasMany(Session, { foreignKey: 'user_id' });
 Session.belongsTo(User, { foreignKey: 'user_id' });
 
+Product.hasMany(ProductVariant, { foreignKey: 'product_id', onDelete: 'CASCADE' }); //onDelete: 'CASCADE' :xoá sản phẩm thì xoá luôn các biến thể của nó
+ProductVariant.belongsTo(Product, { foreignKey: 'product_id' }); //1 biến thể thuộc 1 product
 
-module.exports = { Category, Product, User, Order, OrderItem ,Session };
+module.exports = { Category, Product, User, Order, OrderItem, Session, ProductVariant };
