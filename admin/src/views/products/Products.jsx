@@ -8,19 +8,27 @@ import {
   uploadImage,
 } from '../../lib/api'
 
+//khuôn form trống: dùng khi mở form "Thêm" và sau khi lưu xong
+const FORM_TRONG = {
+  name: '',
+  name_en: '',
+  description: '',
+  description_en: '',
+  price: '',
+  sale_price: '',
+  category_id: '',
+  images: [], // mảng link ảnh, phần tử 0 là ảnh chính
+  variants: [{ color: 'Mặc định', color_hex: '', size: 'Free size', stock: 0 }], // sẵn 1 dòng
+}
+
 const Products = () => {
   const [products, setProducts] = useState([])
   const [categories, setCategories] = useState([])
   const [showForm, setShowForm] = useState(false)
   const [editProduct, setEditProduct] = useState(null)
-  const [form, setForm] = useState({
-    name: '',
-    price: '',
-    image_url: '',
-    description: '',
-    category_id: '',
-    stock: '',
-  })
+
+  const [form, setForm] = useState(FORM_TRONG)
+
   const [search, setSearch] = useState('')
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
@@ -71,14 +79,30 @@ const Products = () => {
   //chỉnh sửa sản phẩm
   const handleEdit = (product) => {
     setEditProduct(product)
+
     setForm({
       name: product.name,
+      name_en: product.name_en || '',
+      description: product.description || '',
+      description_en: product.description_en || '',
       price: product.price,
-      image_url: product.image_url,
-      description: product.description,
+      sale_price: product.sale_price ?? '',
       category_id: product.category_id,
-      stock: product.stock,
+
+      // chỉ lấy link ảnh cho form
+      images: (product.ProductImages || []).map((anh) => anh.url),
+
+      // chỉ lấy 4 ô form cần; sản phẩm chưa có biến thể thì dùng dòng mặc định
+      variants: product.ProductVariants?.length
+        ? product.ProductVariants.map((v) => ({
+            color: v.color,
+            color_hex: v.color_hex || '',
+            size: v.size,
+            stock: v.stock,
+          }))
+        : FORM_TRONG.variants,
     })
+
     setShowForm(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -114,9 +138,14 @@ const Products = () => {
     }
     setShowForm(false)
     setEditProduct(null)
-    setForm({ name: '', price: '', image_url: '', description: '', category_id: '', stock: '' })
+    setForm(FORM_TRONG)
     fetchProducts()
   }
+  //tính trước để ô xem trước giá hiển thị: có giảm giá hợp lệ không, giảm bao nhiêu %
+  const giaGoc = Number(form.price)
+  const giaGiam = Number(form.sale_price)
+  const coGiamGia = form.sale_price !== '' && giaGiam > 0 && giaGiam < giaGoc
+  const phanTramGiam = coGiamGia ? Math.round((1 - giaGiam / giaGoc) * 100) : 0
 
   return (
     <div>
@@ -129,7 +158,7 @@ const Products = () => {
             setShowForm(true)
             setEditProduct(null)
             setUploadError('')
-            setForm({ name: '', price: '', image_url: '', description: '', category_id: '', stock: '' })
+            setForm(FORM_TRONG)
           }}
         >
           + Thêm sản phẩm
@@ -150,27 +179,65 @@ const Products = () => {
       {showForm && (
         <form onSubmit={handleSubmit} className="border p-3 mb-4 rounded">
           <h5>{editProduct ? 'Sửa sản phẩm' : 'Thêm sản phẩm'}</h5>
-          <div className="mb-2">
-            <input
-              aria-label="Tên sản phẩm"
-              className="form-control"
-              placeholder="Tên sản phẩm"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-            />
+          <div className="row g-2 mb-2">
+            <div className="col-md-6">
+              <label className="form-label">Tên sản phẩm (tiếng Việt) *</label>
+              <input
+                aria-label="Tên sản phẩm tiếng Việt"
+                className="form-control"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                required
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label">Tên sản phẩm (tiếng Anh)</label>
+              <input
+                aria-label="Tên sản phẩm tiếng Anh"
+                className="form-control"
+                value={form.name_en}
+                onChange={(e) => setForm({ ...form, name_en: e.target.value })}
+              />
+            </div>
           </div>
-          <div className="mb-2">
-            <input
-              aria-label="Giá sản phẩm"
-              className="form-control"
-              placeholder="Giá"
-              type="number"
-              value={form.price}
-              onChange={(e) => setForm({ ...form, price: e.target.value })}
-              required
-            />
+          <div className="row g-2 mb-2">
+            <div className="col-md-6">
+              <label className="form-label">Giá gốc (đ) *</label>
+              <input
+                aria-label="Giá gốc"
+                type="number"
+                min="1"
+                className="form-control"
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+                required
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label">Giá giảm (đ)</label>
+              <input
+                aria-label="Giá giảm"
+                type="number"
+                min="1"
+                className="form-control"
+                value={form.sale_price}
+                onChange={(e) => setForm({ ...form, sale_price: e.target.value })}
+              />
+              <div className="form-text">Để trống nếu không giảm giá. Phải nhỏ hơn giá gốc.</div>
+            </div>
           </div>
+
+          {/* ô xem trước: khách sẽ thấy giá thế nào */}
+          {coGiamGia && (
+            <div className="alert alert-info py-2 mb-2">
+              Khách sẽ thấy: <strong>{giaGiam.toLocaleString('vi-VN')}đ</strong>{' '}
+              <s className="text-muted">{giaGoc.toLocaleString('vi-VN')}đ</s>{' '}
+              <span className="badge bg-danger">-{phanTramGiam}%</span>
+            </div>
+          )}
+          {form.sale_price !== '' && giaGiam >= giaGoc && (
+            <div className="text-danger small mb-2">Giá giảm phải nhỏ hơn giá gốc</div>
+          )}
 
           <div className="mb-2">
             <label className="form-label">Ảnh sản phẩm</label>
@@ -203,14 +270,28 @@ const Products = () => {
               onChange={(e) => setForm({ ...form, image_url: e.target.value })}
             />
           </div>
-          <div className="mb-2">
-            <input
-              aria-label="Mô tả sản phẩm"
-              className="form-control"
-              placeholder="Mô tả"
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-            />
+          {/* mô tả 2 ngôn ngữ: trái tiếng Việt, phải tiếng Anh */}
+          <div className="row g-2 mb-2">
+            <div className="col-md-6">
+              <textarea
+                aria-label="Mô tả tiếng Việt"
+                className="form-control"
+                rows={3}
+                placeholder="Mô tả (tiếng Việt)"
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+            </div>
+            <div className="col-md-6">
+              <textarea
+                aria-label="Mô tả tiếng Anh"
+                className="form-control"
+                rows={3}
+                placeholder="Description (English)"
+                value={form.description_en}
+                onChange={(e) => setForm({ ...form, description_en: e.target.value })}
+              />
+            </div>
           </div>
 
           <div className="mb-2">
