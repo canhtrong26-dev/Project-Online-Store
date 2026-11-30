@@ -11,6 +11,10 @@ const Category = sequelize.define('Category', {
     type: DataTypes.STRING,
     allowNull: false,
   },
+  name_en: {
+    type: DataTypes.STRING,
+    allowNull: true, // tên danh mục tiếng Anh
+  },
 }, {
   tableName: 'categories',
   timestamps: false,
