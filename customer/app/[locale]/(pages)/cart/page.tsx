@@ -14,22 +14,24 @@ export default function CartPage() {
   const [cart, setCart] = useState<any[]>([]);
 
   useEffect(() => {
-    const data = JSON.parse(localStorage.getItem("cart") || "[]");
+    //bỏ món kiểu cũ (chưa có variant_id) vì không biết khách mua size nào
+    const data = JSON.parse(localStorage.getItem("cart") || "[]").filter((item: any) => item.variant_id);
     setCart(data);
+    localStorage.setItem("cart", JSON.stringify(data));
   }, []);
 
-  const increase = (id: number) => {
+  const increase = (variantId: number) => {
     const newCart = cart.map((item) =>
-      item.id === id ? { ...item, quantity: item.quantity + 1 } : item,
+      item.variant_id === variantId ? { ...item, quantity: item.quantity + 1 } : item,
     );
     setCart(newCart);
     localStorage.setItem("cart", JSON.stringify(newCart));
     window.dispatchEvent(new Event("cart-updated")); //ra tín hiệu để cập nhật số lượng giỏ hàng trên Header
   };
 
-  const decrease = (id: number) => {
+  const decrease = (variantId: number) => {
     const newCart = cart.map((item) =>
-      item.id === id && item.quantity > 1
+      item.variant_id === variantId && item.quantity > 1
         ? { ...item, quantity: item.quantity - 1 }
         : item,
     );
@@ -38,8 +40,8 @@ export default function CartPage() {
     window.dispatchEvent(new Event("cart-updated")); //ra tín hiệu để cập nhật số lượng giỏ hàng trên Header
   };
 
-  const remove = (id: number) => {
-    const newCart = cart.filter((item) => item.id !== id);
+  const remove = (variantId: number) => {
+    const newCart = cart.filter((item) => item.variant_id !== variantId);
     setCart(newCart);
     localStorage.setItem("cart", JSON.stringify(newCart));
     window.dispatchEvent(new Event("cart-updated")); //ra tín hiệu để cập nhật số lượng giỏ hàng trên Header
@@ -68,7 +70,7 @@ export default function CartPage() {
         <>
           <div className="rounded-2xl border border-line bg-surface divide-y divide-line">
             {cart.map((item) => (
-              <div key={item.id} className="flex gap-4 p-4">
+              <div key={item.variant_id} className="flex gap-4 p-4">
                 <Image
                   src={item.image_url}
                   alt={item.name}
@@ -81,13 +83,16 @@ export default function CartPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="text-fg truncate">{item.name}</h3>
+                      <p className="text-xs text-fg-3 mt-0.5">
+                        {item.color} / {item.size}
+                      </p>
                       <p className="font-mono text-sm text-fg-3 tabular-nums mt-1">
                         {item.price.toLocaleString()}đ
                       </p>
                     </div>
                     <button
                       aria-label="Xóa sản phẩm"
-                      onClick={() => remove(item.id)}
+                      onClick={() => remove(item.variant_id)}
                       className="shrink-0 w-8 h-8 flex items-center justify-center text-fg-3 hover:bg-raised hover:text-negative transition-colors"
                     >
                       <BsX size={20} />
@@ -97,7 +102,7 @@ export default function CartPage() {
                     <div className="flex items-center border border-line">
                       <button
                         aria-label="Giảm số lượng"
-                        onClick={() => decrease(item.id)}
+                        onClick={() => decrease(item.variant_id)}
                         className={qtyBtnClass}
                       >
                         <BsDash size={16} />
@@ -107,7 +112,7 @@ export default function CartPage() {
                       </span>
                       <button
                         aria-label="Tăng số lượng"
-                        onClick={() => increase(item.id)}
+                        onClick={() => increase(item.variant_id)}
                         className={qtyBtnClass}
                       >
                         <BsPlus size={16} />

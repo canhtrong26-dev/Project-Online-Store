@@ -12,7 +12,10 @@
     "all": "Tất cả",
     "products": "Sản phẩm",
     "addToCart": "Thêm vào giỏ hàng",
-    "searchPlaceholder": "Tìm sản phẩm..."
+    "searchPlaceholder": "Tìm sản phẩm...",
+    "chooseOptions": "Chọn mua",
+    "outOfStock": "Sản phẩm đã hết hàng",
+    "chooseFirst": "Vui lòng chọn màu, size"
   },
   "register": {
     "title": "Đăng ký",

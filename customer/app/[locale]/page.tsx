@@ -7,11 +7,15 @@ import toast from "react-hot-toast";
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
 import GiaBan from "@/components/GiaBan";
+import { themVaoGio } from "@/lib/cart";
+import { useRouter } from "next/navigation";
+import { BsBag } from "react-icons/bs";
 
 export default function Home() {
   const t = useTranslations("home");
   const tMsg = useTranslations("msg");
   const locale = useLocale();
+  const router = useRouter();
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null); //danh mục được chọn
@@ -49,24 +53,20 @@ export default function Home() {
     });
   }, []);
 
+  //nút giỏ hàng ở thẻ sản phẩm: chỉ 1 biến thể thì thêm luôn, nhiều biến thể thì sang trang chi tiết để chọn
   const addToCart = (product: any) => {
-    const cart = JSON.parse(localStorage.getItem("cart") || "[]");
-    const existingItem = cart.find((item: any) => item.id === product.id); //check xem sản phẩm này đã có trong giỏ chưa
-    if (existingItem) {
-      //nếu có thì tăng lên 1
-      existingItem.quantity += 1;
-    } else {
-      //nếu chưa có thì thêm vào giỏ với các thông tin ở dưới
-      cart.push({
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        image_url: product.image_url,
-        quantity: 1,
-      });
+    const bienThe: any[] = product.ProductVariants || [];
+    const conHang = bienThe.filter((v) => v.stock > 0);
+    if (conHang.length === 0) {
+      toast.error(t("outOfStock"));
+      return;
     }
-    localStorage.setItem("cart", JSON.stringify(cart)); //sau khi tăng hoặc thêm đủ thì cất vào localstorage
-    window.dispatchEvent(new Event("cart-updated")); //phát tín hiệu để phần trong file header đếm lại số lượng trên icon nhỏ
+    if (bienThe.length > 1) {
+      toast(t("chooseFirst"));
+      router.push(`/${locale}/product/${product.id}`);
+      return;
+    }
+    themVaoGio(product, conHang[0], 1);
     toast.success(tMsg("addedToCart", { name: product.name }));
   };
 
@@ -155,12 +155,25 @@ export default function Home() {
             <p className="font-mono text-sm text-fg-2 tabular-nums mt-1 mb-3">
               <GiaBan price={product.price} salePrice={product.sale_price} />
             </p>
-            <button
-              onClick={() => addToCart(product)}
-              className="btn-secondary mt-auto w-full text-xs sm:text-sm"
-            >
-              {t("addToCart")}
-            </button>
+            {/* 2 nút: Chọn mua (rộng) + giỏ hàng (hẹp) */}
+            <div className="mt-auto flex gap-2">
+              <Link
+                href={`/${locale}/product/${product.id}`}
+                className="btn-secondary flex-1 text-xs sm:text-sm"
+              >
+                {t("chooseOptions")}
+              </Link>
+              <button
+                type="button"
+                aria-label={t("addToCart")}
+                title={t("addToCart")}
+                onClick={() => addToCart(product)}
+                className="btn-secondary shrink-0 w-11"
+                style={{ paddingInline: 0 }}
+              >
+                <BsBag size={16} />
+              </button>
+            </div>
           </div>
         ))}
       </div>
