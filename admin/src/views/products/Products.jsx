@@ -8,6 +8,23 @@ import {
   uploadImage,
 } from '../../lib/api'
 
+//danh sách lựa chọn cho bảng biến thể (muốn thêm màu / size thì thêm vào đây)
+const DS_MAU = [
+  'Mặc định',
+  'Đen',
+  'Trắng',
+  'Xám',
+  'Be',
+  'Nâu',
+  'Đỏ',
+  'Hồng',
+  'Cam',
+  'Vàng',
+  'Xanh lá',
+  'Xanh dương',
+]
+const DS_SIZE = ['Free size', 'S', 'M', 'L', 'XL', 'XXL']
+
 //khuôn form trống: dùng khi mở form "Thêm" và sau khi lưu xong
 const FORM_TRONG = {
   name: '',
@@ -32,6 +49,7 @@ const Products = () => {
   const [search, setSearch] = useState('')
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
+  const [saveError, setSaveError] = useState('') //lỗi khi bấm Lưu (backend trả về)
   const [deleteError, setDeleteError] = useState('')
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
@@ -103,6 +121,7 @@ const Products = () => {
         : FORM_TRONG.variants,
     })
 
+    setSaveError('')
     setShowForm(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -136,14 +155,63 @@ const Products = () => {
     }))
   }
 
+  //gõ vào ô màu / size / tồn kho thì cập nhật giá trị cho đúng dòng biến thể đó
+  const suaBienThe = (viTri, truong, giaTri) => {
+    setForm((prev) => ({
+      ...prev,
+      variants: prev.variants.map((v, i) => (i === viTri ? { ...v, [truong]: giaTri } : v)),
+    }))
+  }
+
+  //thêm 1 dòng biến thể mới vào cuối bảng
+  const themDong = () => {
+    setForm((prev) => ({
+      ...prev,
+      variants: [
+        ...prev.variants,
+        { color: 'Mặc định', color_hex: '', size: 'Free size', stock: 0 },
+      ],
+    }))
+  }
+
+  //xoá dòng biến thể ở vị trí viTri
+  const xoaDong = (viTri) => {
+    setForm((prev) => ({
+      ...prev,
+      variants: prev.variants.filter((_, i) => i !== viTri),
+    }))
+  }
+
   //thêm hoặc cập nhật sản phẩm
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (editProduct) {
-      await updateProduct(editProduct.id, form)
-    } else {
-      await createProduct(form)
+    setSaveError('')
+
+    //đổi dữ liệu form (ô nhập luôn là chữ) sang đúng kiểu backend (Zod) yêu cầu
+    const duLieu = {
+      ...form,
+      price: Number(form.price),
+      sale_price: form.sale_price === '' ? null : Number(form.sale_price),
+      category_id: Number(form.category_id),
+      variants: form.variants.map((v) => ({
+        color: v.color,
+        color_hex: v.color_hex || null,
+        size: v.size,
+        stock: Number(v.stock),
+      })),
     }
+
+    const ketQua = editProduct
+      ? await updateProduct(editProduct.id, duLieu)
+      : await createProduct(duLieu)
+
+    //backend trả về có code nghĩa là lỗi → hiện lỗi, giữ nguyên form để sửa
+    if (ketQua.code) {
+      const chiTiet = ketQua.errors ? Object.values(ketQua.errors).flat().join(', ') : ''
+      setSaveError(chiTiet || ketQua.message)
+      return
+    }
+
     setShowForm(false)
     setEditProduct(null)
     setForm(FORM_TRONG)
@@ -163,6 +231,7 @@ const Products = () => {
           aria-label="Thêm sản phẩm mới"
           className="btn btn-primary"
           onClick={() => {
+            setSaveError('')
             setShowForm(true)
             setEditProduct(null)
             setUploadError('')
@@ -330,19 +399,81 @@ const Products = () => {
             </select>
           </div>
 
+          {/* bảng biến thể: mỗi dòng = 1 màu + 1 size + số tồn kho */}
           <div className="mb-2">
-            <input
-              aria-label="Số lượng tồn kho"
-              type="number"
-              min="0"
-              className="form-control"
-              placeholder="Số lượng tồn kho"
-              value={form.stock}
-              onChange={(e) => setForm({ ...form, stock: e.target.value })}
-              required
-            />
+            <label className="form-label">Biến thể (màu – size – tồn kho)</label>
+            <table className="table table-sm align-middle mb-1">
+              <thead>
+                <tr>
+                  <th>Màu</th>
+                  <th>Size</th>
+                  <th style={{ width: 120 }}>Tồn kho</th>
+                  <th style={{ width: 50 }}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {form.variants.map((v, viTri) => (
+                  <tr key={viTri}>
+                    <td>
+                      <select
+                        aria-label={`Màu dòng ${viTri + 1}`}
+                        className="form-select form-select-sm"
+                        value={v.color}
+                        onChange={(e) => suaBienThe(viTri, 'color', e.target.value)}
+                      >
+                        {DS_MAU.map((mau) => (
+                          <option key={mau} value={mau}>
+                            {mau}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select
+                        aria-label={`Size dòng ${viTri + 1}`}
+                        className="form-select form-select-sm"
+                        value={v.size}
+                        onChange={(e) => suaBienThe(viTri, 'size', e.target.value)}
+                      >
+                        {DS_SIZE.map((size) => (
+                          <option key={size} value={size}>
+                            {size}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <input
+                        aria-label={`Tồn kho dòng ${viTri + 1}`}
+                        type="number"
+                        min="0"
+                        className="form-control form-control-sm"
+                        value={v.stock}
+                        onChange={(e) => suaBienThe(viTri, 'stock', e.target.value)}
+                        required
+                      />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        aria-label={`Xoá dòng ${viTri + 1}`}
+                        className="btn btn-sm btn-outline-danger"
+                        onClick={() => xoaDong(viTri)}
+                        disabled={form.variants.length === 1}
+                      >
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <button type="button" className="btn btn-sm btn-outline-primary" onClick={themDong}>
+              + Thêm dòng
+            </button>
           </div>
 
+          {saveError && <div className="alert alert-danger py-2">{saveError}</div>}
           <button
             aria-label={editProduct ? 'Cập nhật sản phẩm' : 'Thêm sản phẩm'}
             type="submit"
@@ -355,7 +486,10 @@ const Products = () => {
             aria-label="Hủy thêm/sửa sản phẩm"
             type="button"
             className="btn btn-secondary"
-            onClick={() => setShowForm(false)}
+            onClick={() => {
+              setShowForm(false)
+              setSaveError('')
+            }}
           >
             Hủy
           </button>
