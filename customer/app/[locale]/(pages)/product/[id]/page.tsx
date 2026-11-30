@@ -6,6 +6,7 @@ import Image from "next/image";
 import toast from "react-hot-toast";
 import { useTranslations } from "next-intl";
 import { BsArrowLeft } from "react-icons/bs";
+import GiaBan from "@/components/GiaBan";
 
 function ProductDetailContent() {
   const { id } = useParams();
@@ -33,7 +34,8 @@ function ProductDetailContent() {
         const sizeTrenUrl = searchParams.get("size");
         const coMau = bienThe.some((v) => v.color === mauTrenUrl);
         const coSize = bienThe.some(
-          (v) => v.color === mauTrenUrl && v.size === sizeTrenUrl && v.stock > 0,
+          (v) =>
+            v.color === mauTrenUrl && v.size === sizeTrenUrl && v.stock > 0,
         );
         setMauDaChon(coMau ? mauTrenUrl! : bienThe[0]?.color || "");
         if (coSize) setSizeDaChon(sizeTrenUrl!);
@@ -124,10 +126,18 @@ function ProductDetailContent() {
                   aria-label={`Xem ảnh ${viTri + 1}`}
                   onClick={() => setAnhDangXem(viTri)}
                   className={`w-full aspect-[4/5] overflow-hidden border-2 transition-colors ${
-                    viTri === anhDangXem ? "border-fg" : "border-transparent opacity-70 hover:opacity-100"
+                    viTri === anhDangXem
+                      ? "border-fg"
+                      : "border-transparent opacity-70 hover:opacity-100"
                   }`}
                 >
-                  <Image src={url} alt="" width={96} height={120} className="h-full w-full object-cover" />
+                  <Image
+                    src={url}
+                    alt=""
+                    width={96}
+                    height={120}
+                    className="h-full w-full object-cover"
+                  />
                 </button>
               ))}
             </div>
@@ -138,7 +148,7 @@ function ProductDetailContent() {
             {product.name}
           </h1>
           <p className="font-mono text-lg text-fg tabular-nums mb-6">
-            {Number(product.price).toLocaleString()}đ
+            <GiaBan price={product.price} salePrice={product.sale_price} lon />
           </p>
           {/* chọn màu */}
           <p className="text-sm text-fg-2 mb-2">
@@ -204,7 +214,9 @@ function ProductDetailContent() {
                 >
                   −
                 </button>
-                <span className="w-10 text-center font-mono tabular-nums">{soLuong}</span>
+                <span className="w-10 text-center font-mono tabular-nums">
+                  {soLuong}
+                </span>
                 <button
                   type="button"
                   aria-label="Tăng số lượng"

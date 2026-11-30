@@ -6,6 +6,7 @@ import Image from "next/image";
 import toast from "react-hot-toast";
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
+import GiaBan from "@/components/GiaBan";
 
 export default function Home() {
   const t = useTranslations("home");
@@ -152,7 +153,7 @@ export default function Home() {
               </h3>
             </Link>
             <p className="font-mono text-sm text-fg-2 tabular-nums mt-1 mb-3">
-              {product.price.toLocaleString()}đ
+              <GiaBan price={product.price} salePrice={product.sale_price} />
             </p>
             <button
               onClick={() => addToCart(product)}
