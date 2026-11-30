@@ -68,7 +68,12 @@
   "product": {
     "loading": "Đang tải...",
     "back": "Quay lại",
-    "addToCart": "Thêm vào giỏ hàng"
+    "addToCart": "Thêm vào giỏ hàng",
+    "color": "Màu sắc",
+    "size": "Kích thước",
+    "inStock": "Còn {count} sản phẩm",
+    "outOfStock": "Hết hàng",
+    "chooseSize": "Vui lòng chọn size"
   },
   "footer": {
     "description": "Cửa hàng thời trang online với áo, quần, giày, túi xách và phụ kiện.",

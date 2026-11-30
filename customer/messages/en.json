@@ -12,7 +12,7 @@
     "all": "All",
     "products": "Products",
     "addToCart": "Add to cart",
-"searchPlaceholder": "Search products..."
+    "searchPlaceholder": "Search products..."
   },
   "register": {
     "title": "Register",
@@ -68,9 +68,12 @@
   "product": {
     "loading": "Loading...",
     "back": "Go back",
-    "addToCart": "Add to cart"
-    
-   
+    "addToCart": "Add to cart",
+    "color": "Color",
+    "size": "Size",
+    "inStock": "{count} in stock",
+    "outOfStock": "Out of stock",
+    "chooseSize": "Please choose a size"
   },
   "footer": {
     "description": "Online fashion store with shirts, pants, shoes, bags and accessories.",
