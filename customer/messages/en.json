@@ -73,7 +73,8 @@
     "size": "Size",
     "inStock": "{count} in stock",
     "outOfStock": "Out of stock",
-    "chooseSize": "Please choose a size"
+    "chooseSize": "Please choose a size",
+    "quantity": "Quantity"
   },
   "footer": {
     "description": "Online fashion store with shirts, pants, shoes, bags and accessories.",

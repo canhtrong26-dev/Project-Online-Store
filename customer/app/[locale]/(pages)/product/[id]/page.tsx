@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import toast from "react-hot-toast";
 import { useTranslations } from "next-intl";
@@ -10,11 +10,14 @@ import { BsArrowLeft } from "react-icons/bs";
 function ProductDetailContent() {
   const { id } = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams(); //đọc phần ?color=...&size=... trên URL
   const t = useTranslations("product");
   const tMsg = useTranslations("msg");
   const [product, setProduct] = useState<any>(null);
   const [mauDaChon, setMauDaChon] = useState(""); //màu khách đang chọn
   const [sizeDaChon, setSizeDaChon] = useState(""); //size khách đang chọn
+  const [soLuong, setSoLuong] = useState(1); //số lượng muốn mua, từ 1 đến tồn kho
+  const [anhDangXem, setAnhDangXem] = useState(0); //vị trí ảnh đang hiện to (0 = ảnh chính)
 
   //gọi api lấy chi tiết 1 sản phẩm id
   useEffect(() => {
@@ -24,22 +27,39 @@ function ProductDetailContent() {
       .then((res) => res.json())
       .then((data) => {
         setProduct(data);
-        setMauDaChon(data.ProductVariants?.[0]?.color || ""); //chọn sẵn màu của biến thể đầu tiên
+        const bienThe: any[] = data.ProductVariants || [];
+        //F5 vẫn giữ lựa chọn: URL có màu / size hợp lệ thì chọn lại, không thì chọn màu đầu tiên
+        const mauTrenUrl = searchParams.get("color");
+        const sizeTrenUrl = searchParams.get("size");
+        const coMau = bienThe.some((v) => v.color === mauTrenUrl);
+        const coSize = bienThe.some(
+          (v) => v.color === mauTrenUrl && v.size === sizeTrenUrl && v.stock > 0,
+        );
+        setMauDaChon(coMau ? mauTrenUrl! : bienThe[0]?.color || "");
+        if (coSize) setSizeDaChon(sizeTrenUrl!);
       });
   }, [id]);
+
+  //ghi màu + size đang chọn lên URL (vd ?color=Trắng&size=M) để F5 không bị mất
+  const capNhatUrl = (mau: string, size: string) => {
+    const q = new URLSearchParams();
+    if (mau) q.set("color", mau);
+    if (size) q.set("size", size);
+    router.replace(`?${q.toString()}`, { scroll: false });
+  };
 
   const addToCart = () => {
     const cart = JSON.parse(localStorage.getItem("cart") || "[]");
     const existing = cart.find((item: any) => item.id === product.id);
     if (existing) {
-      existing.quantity += 1;
+      existing.quantity += soLuong;
     } else {
       cart.push({
         id: product.id,
         name: product.name,
         price: product.price,
         image_url: product.image_url,
-        quantity: 1,
+        quantity: soLuong,
       });
     }
     localStorage.setItem("cart", JSON.stringify(cart));
@@ -66,6 +86,11 @@ function ProductDetailContent() {
   //màu này hết sạch hàng (mọi size đều tồn kho 0)
   const hetHang = dsSize.length > 0 && dsSize.every((v) => v.stock === 0);
 
+  //danh sách link ảnh theo thứ tự admin xếp; sản phẩm cũ chưa có thì dùng image_url
+  const dsAnh: string[] = product.ProductImages?.length
+    ? product.ProductImages.map((anh: any) => anh.url)
+    : [product.image_url];
+
   return (
     <main className="max-w-6xl mx-auto px-4 md:px-6 py-10">
       <button
@@ -75,18 +100,38 @@ function ProductDetailContent() {
         <BsArrowLeft size={16} /> {t("back")}
       </button>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-16 md:items-center">
-        <div
-          className="aspect-[4/5] overflow-hidden"
-          style={{ backgroundColor: `var(--swatch-${(product.id % 5) + 1})` }}
-        >
-          <Image
-            src={product.image_url}
-            alt={product.name}
-            width={800}
-            height={1000}
-            loading="eager"
-            className="h-full w-full object-cover"
-          />
+        <div className="w-full max-w-sm mx-auto md:mx-0">
+          <div
+            className="aspect-[4/5] overflow-hidden"
+            style={{ backgroundColor: `var(--swatch-${(product.id % 5) + 1})` }}
+          >
+            <Image
+              src={dsAnh[anhDangXem]}
+              alt={product.name}
+              width={800}
+              height={1000}
+              loading="eager"
+              className="h-full w-full object-cover"
+            />
+          </div>
+          {/* hàng ảnh nhỏ, chỉ hiện khi có từ 2 ảnh */}
+          {dsAnh.length > 1 && (
+            <div className="grid grid-cols-4 gap-2 mt-3">
+              {dsAnh.map((url, viTri) => (
+                <button
+                  key={url}
+                  type="button"
+                  aria-label={`Xem ảnh ${viTri + 1}`}
+                  onClick={() => setAnhDangXem(viTri)}
+                  className={`w-full aspect-[4/5] overflow-hidden border-2 transition-colors ${
+                    viTri === anhDangXem ? "border-fg" : "border-transparent opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  <Image src={url} alt="" width={96} height={120} className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div>
           <h1 className="font-serif text-4xl font-normal tracking-tight leading-tight mb-4">
@@ -107,6 +152,8 @@ function ProductDetailContent() {
                 onClick={() => {
                   setMauDaChon(mau);
                   setSizeDaChon(""); //đổi màu thì phải chọn lại size
+                  setSoLuong(1);
+                  capNhatUrl(mau, "");
                 }}
                 className={`px-4 py-2 text-sm border transition-colors ${
                   mau === mauDaChon
@@ -127,7 +174,11 @@ function ProductDetailContent() {
               <button
                 key={v.id}
                 type="button"
-                onClick={() => setSizeDaChon(v.size)}
+                onClick={() => {
+                  setSizeDaChon(v.size);
+                  setSoLuong(1); //đổi size thì số lượng về 1
+                  capNhatUrl(mauDaChon, v.size);
+                }}
                 disabled={v.stock === 0}
                 className={`px-4 py-2 text-sm border transition-colors disabled:opacity-40 disabled:line-through disabled:cursor-not-allowed ${
                   v.size === sizeDaChon
@@ -139,20 +190,44 @@ function ProductDetailContent() {
               </button>
             ))}
           </div>
-          <p className="text-fg-2 leading-relaxed mb-8 max-w-prose">
-            {product.description}
-          </p>
-          {/* tồn kho của size đang chọn */}
+          {/* số lượng (− / +) và tồn kho của size đang chọn */}
           {bienTheDaChon && (
-            <p className="text-sm text-positive -mt-3 mb-6">
-              {t("inStock", { count: bienTheDaChon.stock })}
-            </p>
+            <div className="flex flex-wrap items-center gap-4 mb-6">
+              <span className="text-sm text-fg-2">{t("quantity")}:</span>
+              <div className="inline-flex items-center border border-line">
+                <button
+                  type="button"
+                  aria-label="Giảm số lượng"
+                  onClick={() => setSoLuong(soLuong - 1)}
+                  disabled={soLuong <= 1}
+                  className="w-10 h-10 text-lg text-fg disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  −
+                </button>
+                <span className="w-10 text-center font-mono tabular-nums">{soLuong}</span>
+                <button
+                  type="button"
+                  aria-label="Tăng số lượng"
+                  onClick={() => setSoLuong(soLuong + 1)}
+                  disabled={soLuong >= bienTheDaChon.stock}
+                  className="w-10 h-10 text-lg text-fg disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  +
+                </button>
+              </div>
+              <span className="text-sm text-positive">
+                {t("inStock", { count: bienTheDaChon.stock })}
+              </span>
+            </div>
           )}
           {hetHang && (
             <p className="text-sm text-negative -mt-3 mb-6">
               {t("outOfStock")}
             </p>
           )}
+          <p className="text-fg-2 leading-relaxed mb-8 max-w-prose">
+            {product.description}
+          </p>
           <button
             onClick={addToCart}
             className="btn-primary w-full md:w-auto md:px-10"
