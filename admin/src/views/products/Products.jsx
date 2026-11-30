@@ -107,7 +107,7 @@ const Products = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  //chọn ảnh rồi tải lên Cloudinary sau đó tự điền link vào form
+  //chọn ảnh rồi tải lên Cloudinary, link ảnh được thêm vào cuối danh sách images
   const handleImageChange = async (e) => {
     const file = e.target.files[0]
     if (!file) return
@@ -117,7 +117,7 @@ const Products = () => {
     try {
       const data = await uploadImage(file)
       if (data.url) {
-        setForm((prev) => ({ ...prev, image_url: data.url }))
+        setForm((prev) => ({ ...prev, images: [...prev.images, data.url] }))
       } else {
         setUploadError(data.message || 'Tải ảnh thất bại')
       }
@@ -126,6 +126,14 @@ const Products = () => {
     } finally {
       setUploading(false)
     }
+  }
+
+  //logic khi bấm dấu x sẽ xóa ảnh đó và ảnh ở sau sẽ nhảy lên đầu danh sách
+  const xoaAnh = (viTri) => {
+    setForm((prev) => ({
+      ...prev,
+      images: prev.images.filter((_, i) => i !== viTri),
+    }))
   }
 
   //thêm hoặc cập nhật sản phẩm
@@ -240,36 +248,47 @@ const Products = () => {
           )}
 
           <div className="mb-2">
-            <label className="form-label">Ảnh sản phẩm</label>
+            <label className="form-label">Ảnh sản phẩm ({form.images.length}/10)</label>
+
             <input
               aria-label="Chọn ảnh sản phẩm"
               type="file"
               accept="image/*"
               className="form-control"
               onChange={handleImageChange}
-              disabled={uploading}
+              disabled={uploading || form.images.length >= 10} //tối đa 10 ảnh
             />
             {uploading && <div className="text-muted small mt-1">Đang tải ảnh lên...</div>}
             {uploadError && <div className="text-danger small mt-1">{uploadError}</div>}
-            {form.image_url && !uploading && (
-              <img
-                src={form.image_url}
-                alt="Xem trước ảnh sản phẩm"
-                className="mt-2 rounded border"
-                style={{ width: 120, height: 120, objectFit: 'cover' }}
-              />
-            )}
+
+            {/* hàng ảnh: ảnh đầu tiên (vị trí 0) là ảnh chính */}
+            <div className="d-flex flex-wrap gap-2 mt-2">
+              {form.images.map((url, viTri) => (
+                <div key={url} className="position-relative">
+                  <img
+                    src={url}
+                    alt={`Ảnh sản phẩm ${viTri + 1}`}
+                    className="rounded border"
+                    style={{ width: 120, height: 120, objectFit: 'cover' }}
+                  />
+                  {viTri === 0 && (
+                    <span className="badge bg-primary position-absolute top-0 start-0 m-1">
+                      Ảnh chính
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    aria-label={`Xoá ảnh ${viTri + 1}`}
+                    className="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 py-0 px-2"
+                    onClick={() => xoaAnh(viTri)}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div className="mb-2">
-            <input
-              aria-label="URL ảnh sản phẩm"
-              className="form-control"
-              placeholder="URL ảnh"
-              value={form.image_url}
-              onChange={(e) => setForm({ ...form, image_url: e.target.value })}
-            />
-          </div>
           {/* mô tả 2 ngôn ngữ: trái tiếng Việt, phải tiếng Anh */}
           <div className="row g-2 mb-2">
             <div className="col-md-6">
