@@ -1,4 +1,4 @@
-const { Order, OrderItem, Product, User } = require("../models/index");
+const { Order, OrderItem, Product, ProductVariant, User } = require("../models/index");
 const sequelize = require("../config/database");
 const { Op } = require("sequelize");
 const { sendError } = require("../utils/errors");
@@ -39,7 +39,7 @@ const getMyOrders = async (req, res) => {
     const orders = await Order.findAll({
       where: { user_id }, //chỉ lấy đơn của user này
       include: [
-        { model: OrderItem, include: [Product] }, // kèm chi tiết sản phẩm
+                { model: OrderItem, include: [{ model: Product, paranoid: false }] }, // kèm sản phẩm, kể cả đã xoá mềm đề phòng admin xóa mà user sẽ không xem được
       ],
       order: [["createdAt", "DESC"]], // mới nhất lên trên
     });
@@ -77,22 +77,29 @@ const create = async (req, res) => {
       }
     }
 
-    // phần giá BE tự tính total không tin FE + kiểm tra đủ hàng
+    // BE tự tính tiền (không tin giá FE gửi) + kiểm tra từng biến thể còn đủ hàng
     let total = 0;
     for (const item of items) {
-      const product = await Product.findByPk(item.product_id);
-      if (!product) {
+      //tìm biến thể khách chọn, lấy kèm sản phẩm của nó (để có tên, giá)
+      const bienThe = await ProductVariant.findByPk(item.variant_id, { include: Product });
+      //không có biến thể, hoặc sản phẩm đã bị xoá mềm → không cho mua
+      if (!bienThe || !bienThe.Product) {
         return sendError(res, 400, "PRODUCT_NOT_FOUND");
       }
-      // kiểm tra đủ hàng trong kho không
-      if (product.stock < item.quantity) {
+      // kiểm tra tồn kho của ĐÚNG màu + size này
+      if (bienThe.stock < item.quantity) {
         return sendError(res, 400, "OUT_OF_STOCK", {
-          message: `Sản phẩm "${product.name}" chỉ còn ${product.stock} trong kho!`,
-          productName: product.name,
-          stock: product.stock,
+          message: `"${bienThe.Product.name}" (${bienThe.color} / ${bienThe.size}) chỉ còn ${bienThe.stock} trong kho!`,
+          productName: bienThe.Product.name,
+          stock: bienThe.stock,
         });
       }
-      total = total + product.price * item.quantity; //phần be tự tính
+      // giá bán: có giảm giá hợp lệ thì lấy giá giảm, không thì giá gốc
+      const giaGoc = Number(bienThe.Product.price);
+      const giaGiam = Number(bienThe.Product.sale_price);
+      item.giaBan = giaGiam > 0 && giaGiam < giaGoc ? giaGiam : giaGoc;
+      item.bienThe = bienThe; // cất lại cho bước tạo đơn bên dưới dùng, khỏi tìm lại trong DB
+      total = total + item.giaBan * item.quantity;
     }
 
     const t = await sequelize.transaction(); //Mở transaction: tạo đơn, chi tiết đơn và trừ kho phải cùng thành công hoặc cùng huỷ
@@ -109,37 +116,46 @@ const create = async (req, res) => {
         { transaction: t },
       );
 
-      // Tạo order chi tiết + trừ kho cho từng sản phẩm
+      // Tạo order chi tiết + trừ kho cho từng biến thể
       for (const item of items) {
-        const product = await Product.findByPk(item.product_id);
+        const bienThe = item.bienThe; // đã tìm ở vòng kiểm tra phía trên
         await OrderItem.create(
           {
             order_id: order.id,
-            product_id: item.product_id,
+            product_id: bienThe.product_id, // lấy từ DB, không tin product_id FE gửi
+            variant_id: bienThe.id,
+            color: bienThe.color, // chụp lại màu + size lúc mua
+            size: bienThe.size,
             quantity: item.quantity,
-            price: product.price, // giá thật từ DB
+            price: item.giaBan, // giá bán lúc mua (đã giảm nếu có), BE tự tính
           },
           { transaction: t },
         );
 
-        //gộp lại phần kiểm tra stock và trừ đơn hàng vào 1 lệnh  [affected] chống 2 người cùng đặt 1 đơn hàng mà kho chỉ còn 1 cái, nếu 1 người trừ kho thành công thì người kia sẽ bị lỗi affected = 0
-        const [affected] = await Product.update(
-          { stock: sequelize.literal(`stock - ${item.quantity}`) }, //SET stock = stock - số lượng (dùng literal để DB tự tính trên giá trị mới nhất, không lấy số cũ từ code)
+        //trừ kho của ĐÚNG biến thể: 1 lệnh vừa kiểm tra vừa trừ → chống 2 người cùng mua món cuối cùng
+        const [affected] = await ProductVariant.update(
+          { stock: sequelize.literal(`stock - ${item.quantity}`) }, //SET stock = stock - số lượng, DB tự tính trên giá trị mới nhất
           {
             where: {
-              id: item.product_id, //trừ cho đúng id này
-              stock: { [Op.gte]: item.quantity }, // chỉ trừ khi stock >= số lượng mua
+              id: bienThe.id, //đúng biến thể này
+              stock: { [Op.gte]: item.quantity }, //chỉ trừ khi stock >= số lượng mua
             },
-            transaction: t, //ok thì đi tiếp xuống phần await t.commit() bên dưới để chốt ghi nhận dữ liệu mới thật sự
+            transaction: t,
           },
         );
         if (affected === 0) {
           await t.rollback();
           return sendError(res, 400, "OUT_OF_STOCK", {
-            message: `Sản phẩm "${product.name}" vừa hết hàng!`,
-            productName: product.name,
+            message: `"${bienThe.Product.name}" (${bienThe.color} / ${bienThe.size}) vừa hết hàng!`,
+            productName: bienThe.Product.name,
           });
         }
+
+        //tạm thời: products.stock = tổng tồn kho các biến thể, trừ theo để danh sách admin hiện đúng (bỏ ở cuối giai đoạn 2)
+        await Product.update(
+          { stock: sequelize.literal(`stock - ${item.quantity}`) },
+          { where: { id: bienThe.product_id }, transaction: t },
+        );
       }
       await t.commit(); // mọi thứ ok thì chốt transaction, dữ liệu mới thật sự được ghi
       res.status(201).json(order);
@@ -185,6 +201,14 @@ const remove = async (req, res) => {
 
     // cộng lại kho cho từng sản phẩm (hoàn hàng khi huỷ đơn)
     for (const item of chiTiet) {
+      // đơn mới có variant_id: trả lại đúng biến thể (đơn cũ không có thì bỏ qua)
+      if (item.variant_id) {
+        await ProductVariant.increment("stock", {
+          by: item.quantity,
+          where: { id: item.variant_id },
+          transaction: t,
+        });
+      }
       const product = await Product.findByPk(item.product_id, {
         transaction: t,
       });

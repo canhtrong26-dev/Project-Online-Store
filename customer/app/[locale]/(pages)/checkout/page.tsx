@@ -55,20 +55,22 @@ export default function CheckoutPage() {
   const maTinh = watch("province");
   const maHuyen = watch("district");
 
-  useEffect(() => { 
-    const token = localStorage.getItem("accessToken"); 
-    if (!token) {       //kiểm tra xem có accessToken chưa
+  useEffect(() => {
+    const token = localStorage.getItem("accessToken");
+    if (!token) {
+      //kiểm tra xem có accessToken chưa
       toast.error(tMsg("pleaseLogin"));
       router.push(`/${locale}/login`);
       return;
     }
     const cartData = JSON.parse(localStorage.getItem("cart") || "[]");
-    if (cartData.length === 0) {   //kiểm tra xem giỏ hàng có sản phẩm không 
+    if (cartData.length === 0) {
+      //kiểm tra xem giỏ hàng có sản phẩm không
       toast.error(tMsg("emptyCart"));
       router.push(`/${locale}`);
       return;
     }
-    setCart(cartData); //hiện danh sách 
+    setCart(cartData); //hiện danh sách
 
     //điền sẵn thông tin của người đang đăng nhập
     const user = JSON.parse(localStorage.getItem("user") || "null");
@@ -77,7 +79,7 @@ export default function CheckoutPage() {
       if (user.phone) setValue("phone", user.phone);
     }
   }, []);
-  
+
   //lấy danh sách tỉnh 1 lần khi mở trang
   useEffect(() => {
     fetch(`${API_DIA_CHI}/p/`)
@@ -132,13 +134,15 @@ export default function CheckoutPage() {
       name: data.name, //tên lấy từ form
       phone: data.phone, //sdt lấy từ form
       address,
-      items: cart.map((item) => ({ //gửi data về cho BE (chỉ id và số lượng)
+      items: cart.map((item) => ({
+        //gửi data về cho BE (chỉ id và số lượng)
         product_id: item.id,
+        variant_id: item.variant_id,
         quantity: item.quantity,
       })),
     };
 
-    const res = await createOrder(orderData, token); //tạo đơn hàng 
+    const res = await createOrder(orderData, token); //tạo đơn hàng
     if (res.id) {
       setIsOrdered(true);
       localStorage.removeItem("cart");
@@ -155,7 +159,9 @@ export default function CheckoutPage() {
 
   return (
     <main className="max-w-2xl mx-auto px-4 md:px-6 py-10">
-      <h1 className="font-serif text-4xl font-normal tracking-tight mb-8">{t("title")}</h1>
+      <h1 className="font-serif text-4xl font-normal tracking-tight mb-8">
+        {t("title")}
+      </h1>
 
       <div className="rounded-2xl border border-line bg-surface p-5 mb-10">
         <h2 className="text-sm font-medium text-fg-2 mb-3">{t("yourOrder")}</h2>
@@ -220,7 +226,9 @@ export default function CheckoutPage() {
             ))}
           </select>
           {errors.province && (
-            <p className="text-negative text-sm mt-1">{errors.province.message}</p>
+            <p className="text-negative text-sm mt-1">
+              {errors.province.message}
+            </p>
           )}
         </div>
 
@@ -239,7 +247,9 @@ export default function CheckoutPage() {
             ))}
           </select>
           {errors.district && (
-            <p className="text-negative text-sm mt-1">{errors.district.message}</p>
+            <p className="text-negative text-sm mt-1">
+              {errors.district.message}
+            </p>
           )}
         </div>
 
@@ -269,7 +279,9 @@ export default function CheckoutPage() {
             className={classO}
           />
           {errors.detail && (
-            <p className="text-negative text-sm mt-1">{errors.detail.message}</p>
+            <p className="text-negative text-sm mt-1">
+              {errors.detail.message}
+            </p>
           )}
         </div>
 
