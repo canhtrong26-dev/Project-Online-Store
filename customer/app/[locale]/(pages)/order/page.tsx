@@ -51,7 +51,10 @@ export default function OrderPage() {
               {order.OrderItems.map((item: any) => (
                 <div key={item.id} className="flex justify-between gap-4 py-2 text-sm border-b border-line">
                   <span className="text-fg">
-                    {item.Product.name}{' '}
+                    {item.Product?.name}{' '}
+                    {item.color && (
+                      <span className="text-fg-3">({item.color} / {item.size}) </span>
+                    )}
                     <span className="font-mono text-fg-3">×{item.quantity}</span>
                   </span>
                   <span className="font-mono text-fg-2 tabular-nums">{(item.price * item.quantity).toLocaleString()}đ</span>

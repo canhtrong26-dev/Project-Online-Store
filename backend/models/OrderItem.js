@@ -13,6 +13,18 @@ const OrderItem = sequelize.define('OrderItem', {
   product_id: {
     type: DataTypes.INTEGER,
   },
+  variant_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true, // đơn cũ (trước khi có biến thể) không có
+  },
+  color: {
+    type: DataTypes.STRING(50),
+    allowNull: true, // chụp lại màu lúc mua, sửa / xoá biến thể sau này đơn vẫn đúng
+  },
+  size: {
+    type: DataTypes.STRING(20),
+    allowNull: true,
+  },
   quantity: {
     type: DataTypes.INTEGER,
     allowNull: false,

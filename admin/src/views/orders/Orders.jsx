@@ -35,6 +35,7 @@ const Orders = () => {
               <th>ID</th>
               <th>Khách hàng</th>
               <th>Người nhận</th>
+              <th>Sản phẩm</th>
               <th>SĐT</th>
               <th>Địa chỉ giao hàng</th>
               <th>Tổng tiền</th>
@@ -48,6 +49,16 @@ const Orders = () => {
                 <td>{o.id}</td>
                 <td>{o.User?.name}</td>
                 <td>{o.shipping_name || '—'}</td>
+                <td>
+                  {/* mỗi món 1 dòng: tên (màu / size) ×số lượng */}
+                  {o.OrderItems?.map((item) => (
+                    <div key={item.id} className="small">
+                      {item.Product?.name}
+                      {item.color && ` (${item.color} / ${item.size})`}
+                      <span className="text-body-secondary"> ×{item.quantity}</span>
+                    </div>
+                  ))}
+                </td>
                 <td>{o.shipping_phone || '—'}</td>
                 <td>{o.shipping_address || '—'}</td>
                 <td>{Number(o.total).toLocaleString()}đ</td>
